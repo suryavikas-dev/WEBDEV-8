@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Surya's Reminder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 20px;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+        .task-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 14px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            overflow: hidden; /* Prevent content from overflowing */
+        }
+        .task-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
+        }
+        .floating-btn {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            box-shadow: 0 6px 25px rgba(0, 0, 0, 0.25);
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+            border: none;
+            border-radius: 50px;
+            padding: 16px 24px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        .floating-btn:hover {
+            transform: scale(1.05) translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        .modal {
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+        .modal-hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.9);
+        }
+        .modal-visible {
+            opacity: 1;
+            pointer-events: auto;
+            transform: scale(1);
+        }
+        .task-move {
+            transition: all 0.5s ease;
+        }
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            background-color: #f0f;
+            opacity: 0.8;
+            border-radius: 0;
+            z-index: 1000;
+            animation: fall linear forwards;
+        }
+        @keyframes fall {
+            to {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+        .column-title {
+            background: linear-gradient(135deg, rgba(255,255,255,0.3) 0%, rgba(255,255,255,0.1) 100%);
+            border-radius: 12px;
+            padding: 12px 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #43cea2 0%, #185a9d 100%);
+        }
+        .checkbox-wrapper {
+            position: relative;
+        }
+        .checkbox-wrapper input[type="checkbox"] {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            border: 2px solid #cbd5e0;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        .checkbox-wrapper input[type="checkbox"]:checked {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            border-color: #10b981;
+        }
+        .checkbox-wrapper input[type="checkbox"]:checked::after {
+            content: "✓";
+            position: absolute;
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+        .delete-btn {
+            transition: all 0.3s ease;
+        }
+        .delete-btn:hover {
+            transform: scale(1.2);
+            color: #e53e3e !important;
+        }
+        input, textarea {
+            transition: all 0.3s ease;
+        }
+        input:focus, textarea:focus {
+            box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.5);
+        }
+        .description-container {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+        .description-content {
+            padding: 8px 0;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        .task-content {
+            min-width: 0; /* Allows text to wrap properly */
+        }
+        .task-title {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="py-8">
+    <div class="max-w-7xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-12">
+            <h1 class="text-5xl font-bold text-white mb-4 drop-shadow-md">Surya Vikas Reminder Website</h1>
+            <p class="text-white text-opacity-90 text-xl">Organize your tasks in a order</p>
+        </header>
+
+        <!-- Task Columns -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-20">
+            <!-- Completed Tasks Column -->
+            <div class="glass-panel p-5">
+                <div class="column-title">
+                    <h2 class="text-xl font-semibold text-white text-center">
+                        <i class="fas fa-check-circle mr-3"></i>Completed
+                    </h2>
+                </div>
+                <div id="completedTasks" class="space-y-4 min-h-[400px]">
+                    <!-- Completed tasks will be added here dynamically -->
+                    <div class="text-center py-10 text-white text-opacity-70">
+                        <i class="fas fa-inbox text-4xl mb-3"></i>
+                        <p>No completed tasks yet</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pending Tasks Column -->
+            <div class="glass-panel p-5">
+                <div class="column-title">
+                    <h2 class="text-xl font-semibold text-white text-center">
+                        <i class="fas fa-clock mr-3"></i>Pending
+                    </h2>
+                </div>
+                <div id="pendingTasks" class="space-y-4 min-h-[400px]">
+                    <!-- Pending tasks will be added here dynamically -->
+                    <div class="text-center py-10 text-white text-opacity-70">
+                        <i class="fas fa-tasks text-4xl mb-3"></i>
+                        <p>No pending tasks yet</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ending Soon Tasks Column -->
+            <div class="glass-panel p-5">
+                <div class="column-title">
+                    <h2 class="text-xl font-semibold text-white text-center">
+                        <i class="fas fa-exclamation-circle mr-3"></i>Ending Soon
+                    </h2>
+                </div>
+                <div id="endingSoonTasks" class="space-y-4 min-h-[400px]">
+                    <!-- Ending soon tasks will be added here dynamically -->
+                    <div class="text-center py-10 text-white text-opacity-70">
+                        <i class="fas fa-hourglass-half text-4xl mb-3"></i>
+                        <p>No tasks ending soon</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Floating Add Task Button -->
+        <button id="addTaskBtn" class="floating-btn text-white flex items-center">
+            <i class="fas fa-plus-circle mr-2 text-xl"></i> ADD TASK
+        </button>
+
+        <!-- Add Task Modal -->
+        <div id="taskModal" class="modal modal-hidden fixed inset-0 flex items-center justify-center z-50">
+            <div class="absolute inset-0 bg-black bg-opacity-60 backdrop-blur-sm"></div>
+            <div class="glass-panel p-6 w-full max-w-md z-50 mx-4">
+                <h2 class="text-2xl font-semibold text-white mb-6 text-center">Add New Task</h2>
+                <form id="taskForm" class="space-y-5">
+                    <div>
+                        <label for="title" class="block text-sm font-medium text-white mb-2">Title *</label>
+                        <input type="text" id="title" required class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    
+                    <div>
+                        <label for="description" class="block text-sm font-medium text-white mb-2">Description</label>
+                        <textarea id="description" rows="3" class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+                    </div>
+                    
+                    <div>
+                        <label for="deadline" class="block text-sm font-medium text-white mb-2">Deadline *</label>
+                        <input type="datetime-local" id="deadline" required class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    
+                    <div class="flex space-x-4 pt-2">
+                        <button type="submit" class="flex-1 gradient-bg text-white py-3 rounded-xl font-semibold shadow-lg hover:opacity-90 transition-all duration-300">
+                            Add Task
+                        </button>
+                        <button type="button" id="cancelBtn" class="flex-1 bg-gray-500 bg-opacity-20 text-white py-3 rounded-xl font-semibold shadow-lg hover:bg-opacity-30 transition-all duration-300">
+                            Cancel
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Task management functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const taskForm = document.getElementById('taskForm');
+            const taskModal = document.getElementById('taskModal');
+            const addTaskBtn = document.getElementById('addTaskBtn');
+            const cancelBtn = document.getElementById('cancelBtn');
+            
+            const completedTasks = document.getElementById('completedTasks');
+            const pendingTasks = document.getElementById('pendingTasks');
+            const endingSoonTasks = document.getElementById('endingSoonTasks');
+            
+            // Load tasks from localStorage
+            loadTasks();
+            
+            // Form submission handler
+            taskForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                
+                const title = document.getElementById('title').value;
+                const description = document.getElementById('description').value;
+                const deadline = document.getElementById('deadline').value;
+                
+                if (title && deadline) {
+                    addTask(title, description, deadline);
+                    taskForm.reset();
+                    closeModal();
+                }
+            });
+            
+            // Modal handlers
+            addTaskBtn.addEventListener('click', openModal);
+            cancelBtn.addEventListener('click', closeModal);
+            
+            // Close modal when clicking outside
+            taskModal.addEventListener('click', function(e) {
+                if (e.target === taskModal) {
+                    closeModal();
+                }
+            });
+            
+            function openModal() {
+                taskModal.classList.remove('modal-hidden');
+                taskModal.classList.add('modal-visible');
+                document.getElementById('title').focus();
+            }
+            
+            function closeModal() {
+                taskModal.classList.remove('modal-visible');
+                taskModal.classList.add('modal-hidden');
+            }
+            
+            // Add a new task
+            function addTask(title, description, deadline) {
+                const task = {
+                    id: Date.now(),
+                    title,
+                    description,
+                    deadline,
+                    completed: false,
+                    createdAt: new Date().toISOString()
+                };
+                
+                // Get existing tasks or initialize empty array
+                const tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+                tasks.push(task);
+                
+                // Save to localStorage
+                localStorage.setItem('tasks', JSON.stringify(tasks));
+                
+                // Render the new task in the appropriate column
+                renderTask(task);
+            }
+            
+            // Load tasks from localStorage
+            function loadTasks() {
+                const tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+                
+                if (tasks.length === 0) {
+                    return;
+                }
+                
+                // Sort tasks by deadline (soonest first)
+                tasks.sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
+                
+                // Render each task
+                tasks.forEach(task => renderTask(task));
+            }
+            
+            // Render a task to the appropriate column
+            function renderTask(task) {
+                // Remove empty state if it exists
+                const columnId = getColumnId(task);
+                const columnElement = document.getElementById(columnId + 'Tasks');
+                const emptyMsg = columnElement.querySelector('.text-center');
+                if (emptyMsg) {
+                    emptyMsg.remove();
+                }
+                
+                const taskElement = document.createElement('div');
+                taskElement.className = 'task-card p-4 task-move';
+                taskElement.setAttribute('data-id', task.id);
+                
+                // Format the deadline for display
+                const deadlineDate = new Date(task.deadline);
+                const now = new Date();
+                const timeDiff = deadlineDate - now;
+                const hoursDiff = Math.floor(timeDiff / (1000 * 60 * 60));
+                
+                // Determine if deadline is urgent (within 6 hours and not passed)
+                const isUrgent = timeDiff > 0 && hoursDiff < 6;
+                const isOverdue = timeDiff < 0;
+                
+                // Format date for display
+                const formattedDate = deadlineDate.toLocaleString();
+                
+                taskElement.innerHTML = `
+                    <div class="flex items-start justify-between">
+                        <div class="flex items-start space-x-3 flex-1">
+                            <div class="checkbox-wrapper">
+                                <input type="checkbox" ${task.completed ? 'checked' : ''} 
+                                    class="mt-1">
+                            </div>
+                            <div class="task-content flex-1">
+                                <h3 class="task-title font-semibold text-lg cursor-pointer ${task.completed ? 'line-through text-gray-500' : 'text-gray-800'}">${task.title}</h3>
+                                <p class="text-sm ${isOverdue ? 'text-red-600' : (isUrgent ? 'text-red-500' : (task.completed ? 'text-gray-500' : 'text-gray-600'))}">
+                                    <i class="far fa-clock mr-1"></i>${formattedDate} ${isOverdue ? '(Overdue!)' : (isUrgent ? '(Urgent!)' : '')}
+                                </p>
+                                ${task.description ? `
+                                <div class="description-container mt-2">
+                                    <div class="description-content text-gray-600">${task.description}</div>
+                                </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                        <button class="delete-btn text-red-500 hover:text-red-700 ml-2">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </div>
+                `;
+                
+                // Add to the appropriate column
+                columnElement.appendChild(taskElement);
+                
+                // Set up event listeners for this task
+                const checkbox = taskElement.querySelector('input[type="checkbox"]');
+                const deleteBtn = taskElement.querySelector('.delete-btn');
+                const titleElement = taskElement.querySelector('h3');
+                const descriptionContainer = taskElement.querySelector('.description-container');
+                
+                checkbox.addEventListener('change', function() {
+                    const completed = this.checked;
+                    toggleTaskCompleted(task.id, completed);
+                    
+                    // Add celebration effect if task is completed
+                    if (completed) {
+                        createCelebration();
+                    }
+                    
+                    // Animate movement to the appropriate column
+                    setTimeout(() => {
+                        taskElement.remove();
+                        renderTask(getTaskById(task.id));
+                    }, 300);
+                });
+                
+                deleteBtn.addEventListener('click', function() {
+                    deleteTask(task.id);
+                    taskElement.remove();
+                    
+                    // Add empty state if no tasks left in column
+                    addEmptyStateIfNeeded();
+                });
+                
+                titleElement.addEventListener('click', function() {
+                    if (task.description && descriptionContainer) {
+                        if (descriptionContainer.style.maxHeight) {
+                            descriptionContainer.style.maxHeight = null;
+                        } else {
+                            descriptionContainer.style.maxHeight = descriptionContainer.scrollHeight + 'px';
+                        }
+                    }
+                });
+            }
+            
+            // Create celebration effect
+            function createCelebration() {
+                const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'];
+                
+                for (let i = 0; i < 50; i++) {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = Math.random() * 100 + 'vw';
+                    confetti.style.top = '-10px';
+                    confetti.style.width = Math.floor(Math.random() * 10 + 5) + 'px';
+                    confetti.style.height = Math.floor(Math.random() * 10 + 5) + 'px';
+                    confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                    confetti.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                    document.body.appendChild(confetti);
+                    
+                    // Remove confetti after animation completes
+                    setTimeout(() => {
+                        confetti.remove();
+                    }, 5000);
+                }
+            }
+            
+            // Get the appropriate column ID for a task
+            function getColumnId(task) {
+                if (task.completed) {
+                    return 'completed';
+                }
+                
+                const deadlineDate = new Date(task.deadline);
+                const now = new Date();
+                const timeDiff = deadlineDate - now;
+                const hoursDiff = Math.floor(timeDiff / (1000 * 60 * 60));
+                
+                if (timeDiff > 0 && hoursDiff < 6) {
+                    return 'endingSoon';
+                }
+                
+                return 'pending';
+            }
+            
+            // Get task by ID
+            function getTaskById(taskId) {
+                const tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+                return tasks.find(task => task.id === taskId);
+            }
+            
+            // Toggle task completion status
+            function toggleTaskCompleted(taskId, isCompleted) {
+                const tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+                const taskIndex = tasks.findIndex(task => task.id === taskId);
+                
+                if (taskIndex !== -1) {
+                    tasks[taskIndex].completed = isCompleted;
+                    localStorage.setItem('tasks', JSON.stringify(tasks));
+                }
+            }
+            
+            // Delete a task
+            function deleteTask(taskId) {
+                let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+                tasks = tasks.filter(task => task.id !== taskId);
+                localStorage.setItem('tasks', JSON.stringify(tasks));
+                
+                addEmptyStateIfNeeded();
+            }
+            
+            // Add empty state message if a column has no tasks
+            function addEmptyStateIfNeeded() {
+                const columns = [
+                    { id: 'completed', message: 'No completed tasks yet', icon: 'fa-inbox' },
+                    { id: 'pending', message: 'No pending tasks yet', icon: 'fa-tasks' },
+                    { id: 'endingSoon', message: 'No tasks ending soon', icon: 'fa-hourglass-half' }
+                ];
+                
+                columns.forEach(column => {
+                    const columnEl = document.getElementById(column.id + 'Tasks');
+                    if (columnEl.children.length === 0) {
+                        const emptyMsg = document.createElement('div');
+                        emptyMsg.className = 'text-center py-10 text-white text-opacity-70';
+                        emptyMsg.innerHTML = `
+                            <i class="fas ${column.icon} text-4xl mb-3"></i>
+                            <p>${column.message}</p>
+                        `;
+                        columnEl.appendChild(emptyMsg);
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
